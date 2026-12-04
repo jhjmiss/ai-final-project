@@ -36,6 +36,8 @@ def 정제(행들, 설정):
             continue
 
         try:
+            if 설정["이름"] == "가계부":
+                원값 = 원값.replace(",", "")
             값 = int(원값)
         except ValueError:
             버림["숫자가 아님"] += 1
