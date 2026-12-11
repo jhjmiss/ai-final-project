@@ -8,6 +8,7 @@
     이 코드는 어딘가 고장나 있습니다. 어디가 왜 고장났는지 찾는 것이
     13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
 """
+import argparse
 import csv
 
 import config
@@ -75,10 +76,11 @@ def 표_찍기(제목, 묶음, 항목, 단위):
             분류, format(묶음[분류][항목], ","), 단위))
 
 
-def 분석하고_출력하기(남김, 설정):
+def 분석하고_출력하기(남김, 설정, 묶음=None):
     """분류별 합계 · 건수 · 최댓값과 전체 평균을 화면에 찍는다."""
     단위 = 설정["단위"]
-    묶음 = 묶기(남김)
+    if 묶음 is None:
+        묶음 = 묶기(남김)
 
     표_찍기("분류별 합계", 묶음, "합계", 단위)
     표_찍기("분류별 건수", 묶음, "건수", "건")
@@ -94,8 +96,30 @@ def 분석하고_출력하기(남김, 설정):
         print("전체 평균: 분석할 행이 없습니다")
 
 
+def csv_내보내기(묶음, 경로="결과.csv"):
+    """분류별 합계를 표와 같은 순서로 CSV 파일에 저장한다."""
+    with open(경로, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["분류", "합계"])
+        for 분류 in sorted(묶음, key=lambda k: -묶음[k]["합계"]):
+            writer.writerow([분류, 묶음[분류]["합계"]])
+
+
 def main():
-    설정 = config.설정()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("이름", nargs="?")
+    parser.add_argument("--찾기", metavar="분류")
+    parser.add_argument("--내보내기", action="store_true")
+    인자 = parser.parse_args()
+
+    if 인자.이름 is None:
+        설정 = config.설정()
+    elif 인자.이름 in config.DOMAINS:
+        설정 = config.DOMAINS[인자.이름]
+    else:
+        parser.error("지원하지 않는 이름입니다. 허용되는 이름: %s" % (
+            " / ".join(config.DOMAINS)))
+
     print("=== %s 분석 ===" % 설정["이름"])
 
     행들 = 읽기(설정["파일"])
@@ -107,7 +131,15 @@ def main():
         sum(버림.values()),
         " · ".join("%s %d" % (k, v) for k, v in 버림.items())))
 
-    분석하고_출력하기(남김, 설정)
+    if 인자.찾기 is not None:
+        남김 = [행 for 행 in 남김 if 행[1] == 인자.찾기]
+        if not 남김:
+            print("%s 분류의 기록이 없습니다." % 인자.찾기)
+
+    묶음 = 묶기(남김)
+    분석하고_출력하기(남김, 설정, 묶음)
+    if 인자.내보내기:
+        csv_내보내기(묶음)
 
 
 if __name__ == "__main__":
